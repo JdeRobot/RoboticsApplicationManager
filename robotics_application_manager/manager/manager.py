@@ -886,6 +886,19 @@ class Manager:
 
         LogManager.logger.info("Run application transition finished")
 
+    def check_application_processes(self):
+        """Terminate and reset the simulation if all running app processes exited."""
+        if self.state != "application_running" or not self.application_processes:
+            return
+        if all(
+            callable(getattr(process, "poll", None)) and process.poll() is not None
+            for process in self.application_processes
+        ):
+            LogManager.logger.info(
+                "Application process exited; terminating application"
+            )
+            self.terminate_application()
+
     def on_terminate_application(self, event):
         """
         Handle the 'terminate_application' event.
@@ -897,6 +910,8 @@ class Manager:
             event: The event object associated with the termination request.
         """
         for process in self.application_processes:
+            if callable(getattr(process, "poll", None)) and process.poll() is not None:
+                continue
             try:
                 stop_process_and_children(process)
             except Exception:
@@ -1118,6 +1133,7 @@ class Manager:
                 else:
                     message = self.queue.get()
                     self.process_message(message)
+                self.check_application_processes()
             except Exception as e:
                 if message is not None:
                     ex = ManagerConsumerMessageException(id=message.id, message=str(e))
