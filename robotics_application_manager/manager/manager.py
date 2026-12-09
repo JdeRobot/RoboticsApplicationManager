@@ -24,6 +24,11 @@ import zipfile
 import jedi
 import traceback
 
+from robotics_application_manager.manager.editor.cpp_autocomplete import (
+    complete_cpp,
+    is_cpp_request,
+)
+
 from queue import Queue
 from uuid import uuid4
 from transitions import Machine
@@ -657,6 +662,24 @@ class Manager:
 
         if not line or not col:
             LogManager.logger.info("User code position not found")
+            return
+
+        if is_cpp_request(app_cfg):
+            try:
+                serialized_completions = complete_cpp(
+                    code,
+                    line,
+                    col,
+                    filename=app_cfg.get("filename", "academy.cpp"),
+                )
+                self.consumer.send_message(
+                    {
+                        "completions": serialized_completions,
+                    },
+                    command="code-autocomplete",
+                )
+            except Exception as e:
+                LogManager.logger.info("Error autocompleting C++ code: " + str(e))
             return
 
         script = jedi.Script(code, path="/workspace/code/academy.py")
