@@ -20,6 +20,7 @@ import psutil
 import shutil
 import time
 import base64
+import hashlib
 import zipfile
 import jedi
 import traceback
@@ -785,63 +786,72 @@ class Manager:
                 pass
         self.application_processes = []
 
-        # Delete old files
-        if os.path.exists("/workspace/code"):
-            shutil.rmtree("/workspace/code", ignore_errors=False)
-        os.mkdir("/workspace/code")
-
         # Extract app config
         app_cfg = event.kwargs.get("data", {})
         entrypoints = app_cfg["entrypoint"]
         to_lint = app_cfg["linter"]
 
-        # Unzip the app
-        if app_cfg["code"].startswith("data:"):
-            _, _, code = app_cfg["code"].partition("base64,")
-        with open("/workspace/code/app.zip", "wb") as result:
-            result.write(base64.b64decode(code))
-        zip_ref = zipfile.ZipFile("/workspace/code/app.zip", "r")
-        zip_ref.extractall("/workspace/code")
-        zip_ref.close()
+        code = app_cfg["code"]
+        if code.startswith("data:"):
+            _, _, code = code.partition("base64,")
+        code_bytes = base64.b64decode(code)
+        code_hash = hashlib.sha256(code_bytes).hexdigest()
+
+        needs_compile = any(
+            entrypoint.endswith((".launch.py", ".cpp")) for entrypoint in entrypoints
+        )
+        reuse_compiled = (
+            needs_compile
+            and code_hash == getattr(self, "_last_compiled_hash", None)
+            and os.path.isdir("/workspace/code/install")
+        )
 
         fds = os.listdir("/dev/pts/")
         console_fd = str(max(map(int, fds[:-1])))
 
-        # Pass the linter
-        errors = self.linter.evaluate_source_code(to_lint)
-        failed_linter = False
+        if not reuse_compiled:
+            # Delete old files
+            if os.path.exists("/workspace/code"):
+                shutil.rmtree("/workspace/code", ignore_errors=False)
+            os.mkdir("/workspace/code")
 
-        for error in errors:
-            if error != "":
-                failed_linter = True
-                self.write_to_tool_terminal(error + "\n\n")
+            # Unzip the app
+            with open("/workspace/code/app.zip", "wb") as result:
+                result.write(code_bytes)
+            with zipfile.ZipFile("/workspace/code/app.zip", "r") as zip_ref:
+                zip_ref.extractall("/workspace/code")
 
-        if failed_linter:
-            raise Exception(errors)
+            # Pass the linter
+            errors = self.linter.evaluate_source_code(to_lint)
+            failed_linter = False
 
-        needs_compile = False
+            for error in errors:
+                if error != "":
+                    failed_linter = True
+                    self.write_to_tool_terminal(error + "\n\n")
 
-        for entrypoint in entrypoints:
-            if entrypoint.endswith((".launch.py", ".cpp")):
-                needs_compile = True
-                break
+            if failed_linter:
+                self._last_compiled_hash = None
+                raise Exception(errors)
 
-        if needs_compile:
-            compile_process = subprocess.Popen(
-                [
-                    "cd /workspace/code && source /opt/ros/humble/setup.bash && colcon build && source install/setup.bash && cd ../.."
-                ],
-                stdin=open("/dev/pts/" + console_fd, "r"),
-                stdout=open("/dev/pts/" + console_fd, "w"),
-                stderr=open("/dev/pts/" + console_fd, "w"),
-                bufsize=1024,
-                universal_newlines=True,
-                shell=True,
-                executable="/bin/bash",
-            )
-            returncode = compile_process.wait()
-            if returncode != 0:
-                raise Exception("Failed to compile")
+            if needs_compile:
+                compile_process = subprocess.Popen(
+                    [
+                        "cd /workspace/code && source /opt/ros/humble/setup.bash && colcon build && source install/setup.bash && cd ../.."
+                    ],
+                    stdin=open("/dev/pts/" + console_fd, "r"),
+                    stdout=open("/dev/pts/" + console_fd, "w"),
+                    stderr=open("/dev/pts/" + console_fd, "w"),
+                    bufsize=1024,
+                    universal_newlines=True,
+                    shell=True,
+                    executable="/bin/bash",
+                )
+                returncode = compile_process.wait()
+                if returncode != 0:
+                    self._last_compiled_hash = None
+                    raise Exception("Failed to compile")
+                self._last_compiled_hash = code_hash
 
         for entrypoint in entrypoints:
             if not os.path.isfile(entrypoint):
