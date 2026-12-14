@@ -71,7 +71,9 @@ class LauncherGzsim(ILauncher):
         return self.running
 
     async def terminate(self):
+        LogManager.logger.info(f"Start terminating gz tool")
         self.gz_vnc.terminate()
+        LogManager.logger.info(f"Terminated vnc for gz")
         for thread in self.threads[:]:
             thread.terminate()
             thread.join()
@@ -111,6 +113,8 @@ class LauncherGzsim(ILauncher):
             10000,
         )
 
+        LogManager.logger.info(f"GZ: Sim paused")
+
         for robot_entity in robot_entities:
             node.request(
                 f"/world/default/remove",
@@ -119,6 +123,7 @@ class LauncherGzsim(ILauncher):
                 Boolean,
                 5000,
             )
+        LogManager.logger.info(f"GZ: Robots removed")
 
         node.request(
             f"/world/default/control",
@@ -127,6 +132,7 @@ class LauncherGzsim(ILauncher):
             Boolean,
             10000,
         )
+        LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):
         directory_path = "/dev/dri"

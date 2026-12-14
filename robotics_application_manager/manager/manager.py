@@ -568,16 +568,27 @@ class Manager:
         Parameters:
             event: The event object associated with the termination request.
         """
+        LogManager.logger.info("Terminating application")
         for process in self.application_processes:
             try:
                 stop_process_and_children(process)
             except Exception:
                 LogManager.logger.exception("No application running")
 
+        # Extract terminate config
+        reset = True
+        try:
+          cfg = event.kwargs.get("data", {})
+          reset = cfg["reset"]
+        except Exception as e:
+          pass
+
         if len(self.application_processes) > 0:
             self.pause_sim()
-            await self.reset_sim()
+            if reset:
+              await self.reset_sim()
             self.application_processes = []
+        LogManager.logger.info("Application terminated")
 
     async def on_terminate_tools(self, event):
         await self.tools_launcher.terminate()
@@ -644,7 +655,11 @@ class Manager:
                 await self.tools_launcher.pass_msg(message.data)
             return
 
+        LogManager.logger.info(f"Starting {message.command}")
+        start = time.time()
         await self.trigger(message.command, data=message.data or None)
+        end = time.time()
+        LogManager.logger.info(f"Ending {message.command}. Time elapsed: {end-start}s")
 
         response = {"message": f"Exercise state changed to {self.state}"}
         await self.consumer.send_message(message.response(response))
@@ -693,11 +708,13 @@ class Manager:
             await self.reset_sim()
 
     def pause_sim(self):
+        LogManager.logger.info("Pausing simulator ...")
         try:
             self.tools_launcher.pause()
         except subprocess.TimeoutExpired as e:
             self.write_to_tool_terminal(f"{e}\n\n")
             raise Exception("Failed to pause simulator")
+        LogManager.logger.info("Simulator paused")
 
     def unpause_sim(self):
         try:
@@ -714,10 +731,12 @@ class Manager:
         the appropriate ROS or Gazebo services based on the visualization type,
         and relaunches the robot if a launcher is available.
         """
-
+        LogManager.logger.info("Killing robots ...")
         for robot_launcher in self.robot_launchers:
             await robot_launcher.terminate()
+        LogManager.logger.info("Robots killed")
 
+        LogManager.logger.info("Reseting simulator ...")
         try:
             entities = []
             for robot_config in self.robot_configs:
@@ -726,10 +745,13 @@ class Manager:
         except subprocess.TimeoutExpired as e:
             self.write_to_tool_terminal(f"{e}\n\n")
             raise Exception("Failed to reset simulator")
+        LogManager.logger.info("Simulator reseted")
 
+        LogManager.logger.info("Launching robots ...")
         robots_data = zip(self.robot_launchers, self.robot_configs)
         for launcher, cfg in robots_data:
             await launcher.run(cfg["entity"], cfg["start_pose"], cfg["extra_config"])
+        LogManager.logger.info("Robots launched")
 
     async def start(self):
         """
@@ -741,7 +763,7 @@ class Manager:
         self.consumer = await ManagerConsumer(
             self.host, self.port, self.process_message
         )
-        LogManager.logger.info(f"Starting RAM consumer in {self.host}:{self.port}")
+        # LogManager.logger.info(f"Starting RAM consumer in {self.host}:{self.port}")
 
         await self.consumer.start()
 

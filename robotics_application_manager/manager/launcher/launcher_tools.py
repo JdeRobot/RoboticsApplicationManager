@@ -77,6 +77,7 @@ class LauncherTools(BaseModel):
             if launcher.is_running():
                 await launcher.terminate()
         self.launchers = []
+        LogManager.logger.info(f"Tools terminated")
 
     async def launch_module(self, name, configuration, consumer):
         def process_terminated(name, exit_code):

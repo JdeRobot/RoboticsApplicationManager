@@ -69,6 +69,7 @@ class LauncherRobot(BaseModel):
             for launcher in self.launchers:
                 await launcher.terminate()
         self.launchers = []
+        LogManager.logger.info("Terminated robots launchers")
 
     async def launch_module(self, configuration, extra_config=None):
         """Launch a robot module based on the provided configuration."""

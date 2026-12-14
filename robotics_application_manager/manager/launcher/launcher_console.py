@@ -102,7 +102,7 @@ class LauncherConsole:
         except ConnectionClosedOK as e:
             pass
         finally:
-            LogManager.logger.info("Connection with client closed")
+            LogManager.logger.info("Console: Connection with client closed")
             self.client = None
 
     def pause(self):
@@ -118,8 +118,9 @@ class LauncherConsole:
         return self.running
 
     async def terminate(self):
-        assert self.task_group is not None
-        self.task_group._abort()
+        LogManager.logger.info(f"Start terminating console")
+        if self.task_group is not None:
+          self.task_group._abort()
         self.server.close()
         await self.server.wait_closed()
         self.running = False
