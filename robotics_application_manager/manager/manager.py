@@ -578,15 +578,15 @@ class Manager:
         # Extract terminate config
         reset = True
         try:
-          cfg = event.kwargs.get("data", {})
-          reset = cfg["reset"]
+            cfg = event.kwargs.get("data", {})
+            reset = cfg["reset"]
         except Exception as e:
-          pass
+            pass
 
         if len(self.application_processes) > 0:
             self.pause_sim()
             if reset:
-              await self.reset_sim()
+                await self.reset_sim()
             self.application_processes = []
         LogManager.logger.info("Application terminated")
 
