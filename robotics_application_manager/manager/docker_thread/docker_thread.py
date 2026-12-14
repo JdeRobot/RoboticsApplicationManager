@@ -22,8 +22,8 @@ class DockerThread(threading.Thread):
         self.process = subprocess.Popen(
             self.cmd,
             shell=self.shell,
-            stdout= sys.stdout if self.debug else subprocess.PIPE,
-            stderr= sys.stdout if self.debug else subprocess.PIPE,
+            stdout=sys.stdout if self.debug else subprocess.PIPE,
+            stderr=sys.stdout if self.debug else subprocess.PIPE,
             start_new_session=True,
             bufsize=1024,
             universal_newlines=True,

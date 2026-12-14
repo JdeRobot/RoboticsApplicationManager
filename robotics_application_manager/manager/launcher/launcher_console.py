@@ -120,7 +120,7 @@ class LauncherConsole:
     async def terminate(self):
         LogManager.logger.info(f"Start terminating console")
         if self.task_group is not None:
-          self.task_group._abort()
+            self.task_group._abort()
         self.server.close()
         await self.server.wait_closed()
         self.running = False
