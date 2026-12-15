@@ -13,11 +13,11 @@ import stat
 from typing import List, Any
 from robotics_application_manager import LogManager
 
-from gz.msgs10.world_control_pb2 import WorldControl
-from gz.msgs10.world_reset_pb2 import WorldReset
-from gz.msgs10.entity_pb2 import Entity
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.transport13 import Node
+from gz.msgs.world_control_pb2 import WorldControl
+from gz.msgs.world_reset_pb2 import WorldReset
+from gz.msgs.entity_pb2 import Entity
+from gz.msgs.boolean_pb2 import Boolean
+from gz.transport import Node
 
 
 class LauncherGzsim(ILauncher):
@@ -31,15 +31,13 @@ class LauncherGzsim(ILauncher):
     acceptsMsgs: bool = False
     gz_vnc: Any = Vnc_server()
 
-    def run(self, config_file, callback):
+    async def run(self, config_file, callback):
         DRI_PATH = self.get_dri_path()
         ACCELERATION_ENABLED = self.check_device(DRI_PATH)
 
+        LogManager.logger.info(f"Gz: {config_file}")
         if config_file is None:
             config_file = "/opt/jderobot/Launchers/visualization/default.config"
-
-        # Configure browser screen width and height for gz GUI
-        gzclient_config_cmds = f"sed -i 's/<width>.*<\/width>/<width>{self.width}<\/width>/; s/<height>.*<\/height>/<height>{self.height}<\/height>/' {config_file};"
 
         if ACCELERATION_ENABLED:
             # Starts xserver, x11vnc and novnc
@@ -47,12 +45,12 @@ class LauncherGzsim(ILauncher):
                 self.display, self.internal_port, self.external_port, DRI_PATH
             )
             # Write display config and start gzclient
-            gzclient_cmd = f"export DISPLAY={self.display}; {gzclient_config_cmds} export VGL_DISPLAY={DRI_PATH}; vglrun gz sim -g -v4 --gui-config {config_file}"
+            gzclient_cmd = f"export DISPLAY={self.display}; export VGL_DISPLAY={DRI_PATH}; vglrun gz sim -g -v4 --gui-config {config_file}"
         else:
             # Starts xserver, x11vnc and novnc
             self.gz_vnc.start_vnc(self.display, self.internal_port, self.external_port)
             # Write display config and start gzclient
-            gzclient_cmd = f"export DISPLAY={self.display}; {gzclient_config_cmds} gz sim -g -v4 --gui-config {config_file}"
+            gzclient_cmd = f"export DISPLAY={self.display}; gz sim -g -v4 --gui-config {config_file}"
 
         gzclient_thread = DockerThread(gzclient_cmd)
         gzclient_thread.start()
@@ -72,15 +70,16 @@ class LauncherGzsim(ILauncher):
     def is_running(self):
         return self.running
 
-    def terminate(self):
-        LogManager.logger.info(f"Terminating gz tool")
+    async def terminate(self):
+        LogManager.logger.info(f"Start terminating gz tool")
         self.gz_vnc.terminate()
+        LogManager.logger.info(f"Terminated vnc for gz")
         for thread in self.threads[:]:
-            if thread.is_alive():
-                thread.terminate()
-                thread.join()
+            thread.terminate()
+            thread.join()
             self.threads.remove(thread)
         self.running = False
+        LogManager.logger.info(f"Terminating gz tool")
 
     def died(self):
         pass
@@ -114,6 +113,8 @@ class LauncherGzsim(ILauncher):
             10000,
         )
 
+        LogManager.logger.info(f"GZ: Sim paused")
+
         for robot_entity in robot_entities:
             node.request(
                 f"/world/default/remove",
@@ -122,6 +123,7 @@ class LauncherGzsim(ILauncher):
                 Boolean,
                 5000,
             )
+        LogManager.logger.info(f"GZ: Robots removed")
 
         node.request(
             f"/world/default/control",
@@ -130,6 +132,7 @@ class LauncherGzsim(ILauncher):
             Boolean,
             10000,
         )
+        LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):
         directory_path = "/dev/dri"
