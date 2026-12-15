@@ -18,8 +18,14 @@ Take a look at the [contributing](CONTRIBUTING.md) guidelines.
 
 The Robotics Application Manager (RAM) is an advanced manager for executing robotic applications. It operates as a state machine, managing the lifecycle of robotic applications from initialization to termination and uses the following ports to communicate:
 
-- **7063**: Connexion with other applications (Robotics Academy, BT Studio, Unibotics)
-- **6080-6090**: Tools VNC
+- **7164**: Connexion with other applications (Robotics Academy, BT Studio, Unibotics)
+
+A traefik instance routes all incoming trafic from that port into differents parts of the manager or other applications. The routes are the following:
+
+- **/manager**: Redirects messages to the manager. Internal port: 7165
+- **/sim**: Redirects to the simulator tool VNC instance. Internal port: 6080
+- **/rviz**: Redirects to the rviz tool VNC instance. Internal port: 6081
+- **/console**: Redirects to the console tool websocket. Internal port: 6082
 
 ## Main Class: `Manager`
 
@@ -46,12 +52,6 @@ The `Manager` class is the core of RAM, orchestrating operations and managing tr
   - `terminate`: Stops the application and goes back to `tools_ready`.
   - `stop`: Completely stops the application.
   - `disconnect`: Disconnects from the current session and returns to `idle`.
-- **Stateless Transitions**:
-  - `gui`: Redirects content to the gui webserver.
-  - `style_check`: Triggers on_style_check.
-  - `code_analysis`: Triggers on_code_analysis.
-  - `code_format`: Triggers on_code_format.
-  - `code_autocomplete`: Triggers on_code_autocomplete.
 
 ### Key Methods
 
@@ -63,10 +63,6 @@ The `Manager` class is the core of RAM, orchestrating operations and managing tr
 - `on_resume(self, msg)`: Resumes the paused application.
 - `on_terminate(self, event)`: Terminates the running application.
 - `on_disconnect(self, event)`: Handles disconnection and cleanup.
-- `on_style_check(self, event)`: Check the style of the user code.
-- `on_code_analysis(self, event)`: Analyzes the style and format of the user code using pylint.
-- `on_code_format(self, event)`: Formats the user code using black.
-- `on_code_autocomplete(self, event)`: Searches for all available code completions using Jedi.
 - **Exception Handling**: Details how specific errors are managed in each method.
 
 ### Interactions with Other Components
