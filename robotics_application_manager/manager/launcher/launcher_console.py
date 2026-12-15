@@ -10,6 +10,7 @@ import asyncssh
 import subprocess
 import urllib.parse
 
+
 class LauncherConsole:
     internal_port: int
     external_port: int
@@ -50,6 +51,7 @@ class LauncherConsole:
                 term_size=(init_cols, init_rows),
                 stderr=asyncssh.STDOUT,
             ) as process:
+
                 async def ws_to_ssh():
                     try:
                         async for raw in ws:
@@ -99,7 +101,9 @@ class LauncherConsole:
             init_cols = int(params.get("cols")[0] or "80")
             init_rows = int(params.get("rows")[0] or "24")
             user = "root"
-            await self.ssh_shell(websocket, user, self.internal_port, "jderobot", init_cols, init_rows)
+            await self.ssh_shell(
+                websocket, user, self.internal_port, "jderobot", init_cols, init_rows
+            )
         except ConnectionClosedOK as e:
             pass
         finally:
