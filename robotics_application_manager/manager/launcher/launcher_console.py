@@ -8,7 +8,7 @@ import json
 import asyncio
 import asyncssh
 import subprocess
-
+import urllib.parse
 
 class LauncherConsole:
     internal_port: int
@@ -50,8 +50,6 @@ class LauncherConsole:
                 term_size=(init_cols, init_rows),
                 stderr=asyncssh.STDOUT,
             ) as process:
-                process.stdin.write(f"cd {workspace};clear;\n")
-
                 async def ws_to_ssh():
                     try:
                         async for raw in ws:
@@ -95,10 +93,13 @@ class LauncherConsole:
         try:
             self.client = websocket  # Register client
             LogManager.logger.info(f"Client connected: {self.client}")
-            # init_cols = int(websocket.query_params.get("cols") or 80)
-            # init_rows = int(websocket.query_params.get("rows") or 24)
+            params = urllib.parse.parse_qs(
+                urllib.parse.urlsplit(websocket.request.path).query
+            )
+            init_cols = int(params.get("cols")[0] or "80")
+            init_rows = int(params.get("rows")[0] or "24")
             user = "root"
-            await self.ssh_shell(websocket, user, self.internal_port, "jderobot")
+            await self.ssh_shell(websocket, user, self.internal_port, "jderobot", init_cols, init_rows)
         except ConnectionClosedOK as e:
             pass
         finally:
