@@ -2,9 +2,9 @@ name: Pytest with Coverage
 
 on:
   pull_request:
-    branches: [humble-devel]
+    branches: [lyrical-devel]
   push:
-    branches: [humble-devel, testing]
+    branches: [lyrical-devel, testing]
 jobs:
   test:
     runs-on: ubuntu-latest

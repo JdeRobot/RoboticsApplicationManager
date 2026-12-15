@@ -139,7 +139,7 @@ class Lint:
                 f.write(code)
 
             command = ""
-            if "humble" in str(ros_version):
+            if "lyrical" in str(ros_version):
                 command = (
                     f"export PYTHONPATH=$PYTHONPATH:/workspace/code; "
                     f"python3 /RoboticsApplicationManager/manager/manager/lint/"

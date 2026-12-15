@@ -87,7 +87,7 @@ def manager(monkeypatch):
     # Patch subprocess.check_output for ROS_DISTRO and IMAGE_TAG
     def fake_check_output(cmd, *a, **k):
         if "ROS_DISTRO" in cmd[-1]:
-            return b"humble"
+            return b"lyrical"
         if "IMAGE_TAG" in cmd[-1]:
             return b"test_image_tag"
         return b""

@@ -32,7 +32,7 @@ def test_idle_to_connected(manager):
     # print(msgs)
     # Verify the first message (on connect)
     assert on_connect_msg[0]["robotics_backend_version"] == b"test_image_tag"
-    assert on_connect_msg[0]["ros_version"] == b"humble"
+    assert on_connect_msg[0]["ros_version"] == b"lyrical"
     assert on_connect_msg[0]["gpu_avaliable"] == "OFF"
 
     # Verify the state change message

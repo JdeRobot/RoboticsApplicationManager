@@ -31,7 +31,7 @@ If it breaks one of the points above you will be requested to change it and if y
 
 Also do **not** ping or request reviews from maintainers or members of JdeRobot. The corresponding maintainer will assign a proper reviewer and ping other members if needed.
 
-Finally, make sure to follow our [coding style guide](https://github.com/JdeRobot/RoboticsAcademy/blob/humble-devel/docs/coding_style_guide.md) while working.
+Finally, make sure to follow our [coding style guide](https://github.com/JdeRobot/RoboticsAcademy/blob/lyrical-devel/docs/coding_style_guide.md) while working.
 
 ## Questions, suggestions or new ideas
 
