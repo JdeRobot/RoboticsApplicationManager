@@ -152,3 +152,11 @@ def check_gpu_acceleration():
 def get_ros_version():
     output = subprocess.check_output(["bash", "-c", "echo $ROS_VERSION"])
     return output.decode("utf-8")[0]
+
+
+def is_rosetta():
+    try:
+        with open("/proc/self/maps") as f:
+            return "rosetta" in f.read()
+    except OSError:
+        return False
