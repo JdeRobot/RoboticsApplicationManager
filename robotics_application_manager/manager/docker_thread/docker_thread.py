@@ -38,19 +38,18 @@ class DockerThread(threading.Thread):
             try:
                 os.killpg(self.process_group, signal.SIGTERM)
             except ProcessLookupError as error:
+                print(
+                    f"{self.process_group}/{self.process.pid}: Process {self.cmd} already terminated {error}"
+                )
                 pass
-                # print(
-                #     f"{self.process_group}/{self.process.pid}: Process {self.cmd} already terminated {error}"
-                # )
 
-        # parent = psutil.Process(os.getpid())
-        # children = parent.children(recursive=True)
-
-        # print(self.cmd, children)
-
-        # for child in children:
-        #     try:
-        #         child.kill()
-        #         child.wait()
-        #     except psutil.NoSuchProcess:
-        #         pass
+            for proc in psutil.process_iter(["pid", "name"]):
+                try:
+                    if os.getpgid(proc.info["pid"]) == self.process_group:
+                        proc.kill()
+                        proc.wait()
+                except Exception as error:
+                    print(
+                        f"{self.process_group}/{proc.info["pid"]}: Process {self.cmd} already terminated {error}"
+                    )
+                    pass

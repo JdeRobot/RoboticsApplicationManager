@@ -17,6 +17,9 @@ from .consumer_message import (
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosedOK
 import asyncio
+import ssl
+import os
+import pathlib
 
 
 class ManagerConsumer:
@@ -42,6 +45,14 @@ class ManagerConsumer:
         self.process_callback = process_callback
         self.server_task = None
 
+        self.ssl_context = None
+        if os.path.exists("/etc/certs/cert.pem"):
+            self.ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            self.ssl_context.load_cert_chain(
+                certfile="/etc/certs/cert.pem",
+                keyfile="/etc/certs/privkey.pem",
+            )
+
         # Configurar el logger de websocket_server para salida a consola
         self.ws_logger = logging.getLogger("commsmanager.websocket")
         self.ws_logger.propagate = False
@@ -63,14 +74,25 @@ class ManagerConsumer:
 
     # A method that creates an instance of the class asynchronously
     async def create(self):
-        self.server = await serve(
-            self.manage_conection,
-            self.host,
-            self.port,
-            start_serving=False,
-            max_size=None,
-            logger=self.ws_logger,
-        )
+        if self.ssl_context is None:
+            self.server = await serve(
+                self.manage_conection,
+                self.host,
+                self.port,
+                start_serving=False,
+                max_size=None,
+                logger=self.ws_logger,
+            )
+        else:
+            self.server = await serve(
+                self.manage_conection,
+                self.host,
+                self.port,
+                start_serving=False,
+                max_size=None,
+                ssl=self.ssl_context,
+                logger=self.ws_logger,
+            )
         return self
 
     async def manage_conection(self, websocket):
@@ -89,6 +111,7 @@ class ManagerConsumer:
         finally:
             self.ws_logger.info(f"Client disconnected")
             self.client = None
+            await self.process_callback(ManagerConsumerMessage(**{"id": str(uuid4()), "command":"disconnect"}))
 
     async def process_msg(self, websocket):
         async for raw_msg in websocket:
