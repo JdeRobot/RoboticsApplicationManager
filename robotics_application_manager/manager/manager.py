@@ -38,6 +38,7 @@ from robotics_application_manager.libs import (
     get_class_from_file,
     stop_process_and_children,
     ConfigurationManager,
+    clean_enviroment,
 )
 from robotics_application_manager.ram_logging import LogManager
 from robotics_application_manager.manager.launcher import (
@@ -620,6 +621,10 @@ class Manager:
         This method stops all running processes,
         terminates launchers, and restarts the script.
         """
+
+        if self.state == "idle":
+            return
+
         LogManager.logger.info(
             "-------------------Disconnecting--------------------------"
         )
@@ -648,6 +653,8 @@ class Manager:
                 await self.scene_launcher.terminate()
             except Exception as e:
                 LogManager.logger.exception("Exception terminating scene launcher")
+
+        clean_enviroment()
 
     async def process_message(self, message):
         if message.command == "gui":
@@ -760,6 +767,7 @@ class Manager:
         RAM must be run in main thread to be able to handle signaling other processes,
         for instance ROS launcher.
         """
+
         self.consumer = await ManagerConsumer(
             self.host, self.port, self.process_message
         )
