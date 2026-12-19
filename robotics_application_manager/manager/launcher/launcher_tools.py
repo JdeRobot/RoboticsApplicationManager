@@ -18,7 +18,7 @@ tools = {
         "width": 1024,
         "height": 768,
         "module": "gzsim",
-        "display": ":2",
+        "display": ":0",
         "external_port": 6080,
         "internal_port": 5900,
     },
@@ -28,7 +28,7 @@ tools = {
     },
     "rviz": {
         "module": "rviz",
-        "display": ":3",
+        "display": ":2",
         "external_port": 6081,
         "internal_port": 5902,
     },
