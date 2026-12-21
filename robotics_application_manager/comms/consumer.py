@@ -111,7 +111,9 @@ class ManagerConsumer:
         finally:
             self.ws_logger.info(f"Client disconnected")
             self.client = None
-            await self.process_callback(ManagerConsumerMessage(**{"id": str(uuid4()), "command":"disconnect"}))
+            await self.process_callback(
+                ManagerConsumerMessage(**{"id": str(uuid4()), "command": "disconnect"})
+            )
 
     async def process_msg(self, websocket):
         async for raw_msg in websocket:

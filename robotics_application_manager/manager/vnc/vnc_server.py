@@ -126,7 +126,10 @@ class Vnc_server:
             thread.join()
             self.threads.remove(thread)
 
-        print( os.path.exists(f"/tmp/.X{self.display[1]}-lock"),f"/tmp/.X{self.display[1]}-lock")
+        print(
+            os.path.exists(f"/tmp/.X{self.display[1]}-lock"),
+            f"/tmp/.X{self.display[1]}-lock",
+        )
         if os.path.exists(f"/tmp/.X{self.display[1]}-lock"):
             os.remove(f"/tmp/.X{self.display[1]}-lock")
 
