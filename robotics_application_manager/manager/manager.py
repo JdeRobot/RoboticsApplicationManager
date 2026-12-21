@@ -500,26 +500,28 @@ class Manager:
         if needs_compile:
             compile_process = subprocess.Popen(
                 [
-                    "cd /workspace/code && source /opt/ros/lyrical/setup.bash && colcon build && source install/setup.bash && cd ../.."
+                    'colcon build --event-handlers desktop_notification-'
                 ],
                 stdin=open("/dev/pts/" + console_fd, "r"),
                 stdout=open("/dev/pts/" + console_fd, "w"),
                 stderr=open("/dev/pts/" + console_fd, "w"),
                 bufsize=1024,
-                universal_newlines=True,
+                cwd="/workspace/code",
                 shell=True,
                 executable="/bin/bash",
+                universal_newlines=True,
             )
             returncode = compile_process.wait()
             if returncode != 0:
-                # raise Exception("Failed to compile")
                 LogManager.logger.info("Failed to compile")
+                # raise Exception("Failed to compile")
                 return
 
         for entrypoint in entrypoints:
             if not os.path.isfile(entrypoint):
                 LogManager.logger.info("User code not found")
-                raise Exception("User code not found")
+                # raise Exception("User code not found")
+                return
 
             command = ["python3", entrypoint]
             executable = None
@@ -667,6 +669,7 @@ class Manager:
         LogManager.logger.info(f"Starting {message.command}")
         start = time.time()
         await self.trigger(message.command, data=message.data or None)
+        # Console does not work inside trigger
         end = time.time()
         LogManager.logger.info(f"Ending {message.command}. Time elapsed: {end-start}s")
 
