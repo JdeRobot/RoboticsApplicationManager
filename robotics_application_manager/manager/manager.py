@@ -499,9 +499,7 @@ class Manager:
 
         if needs_compile:
             compile_process = subprocess.Popen(
-                [
-                    'colcon build --event-handlers desktop_notification-'
-                ],
+                ["colcon build --event-handlers desktop_notification-"],
                 stdin=open("/dev/pts/" + console_fd, "r"),
                 stdout=open("/dev/pts/" + console_fd, "w"),
                 stderr=open("/dev/pts/" + console_fd, "w"),
@@ -616,7 +614,7 @@ class Manager:
             await launcher.terminate()
         self.robot_launchers = []
 
-        clean_enviroment()
+        clean_enviroment(["ssh-agent"])
 
     async def on_disconnect(self, event):
         """
@@ -658,7 +656,7 @@ class Manager:
             except Exception as e:
                 LogManager.logger.exception("Exception terminating scene launcher")
 
-        clean_enviroment(["pylsp"])
+        clean_enviroment(["pylsp", "ssh-agent"])
 
     async def process_message(self, message):
         if message.command == "gui":
