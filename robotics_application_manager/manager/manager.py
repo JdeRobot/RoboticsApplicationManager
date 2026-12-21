@@ -38,6 +38,7 @@ from robotics_application_manager.libs import (
     get_class_from_file,
     stop_process_and_children,
     ConfigurationManager,
+    clean_enviroment,
 )
 from robotics_application_manager.ram_logging import LogManager
 from robotics_application_manager.manager.launcher import (
@@ -498,27 +499,27 @@ class Manager:
 
         if needs_compile:
             compile_process = subprocess.Popen(
-                [
-                    "cd /workspace/code && source /opt/ros/lyrical/setup.bash && colcon build && source install/setup.bash && cd ../.."
-                ],
+                ["colcon build --event-handlers desktop_notification-"],
                 stdin=open("/dev/pts/" + console_fd, "r"),
                 stdout=open("/dev/pts/" + console_fd, "w"),
                 stderr=open("/dev/pts/" + console_fd, "w"),
                 bufsize=1024,
-                universal_newlines=True,
+                cwd="/workspace/code",
                 shell=True,
                 executable="/bin/bash",
+                universal_newlines=True,
             )
             returncode = compile_process.wait()
             if returncode != 0:
-                # raise Exception("Failed to compile")
                 LogManager.logger.info("Failed to compile")
+                # raise Exception("Failed to compile")
                 return
 
         for entrypoint in entrypoints:
             if not os.path.isfile(entrypoint):
                 LogManager.logger.info("User code not found")
-                raise Exception("User code not found")
+                # raise Exception("User code not found")
+                return
 
             command = ["python3", entrypoint]
             executable = None
@@ -613,6 +614,8 @@ class Manager:
             await launcher.terminate()
         self.robot_launchers = []
 
+        clean_enviroment(["ssh-agent"])
+
     async def on_disconnect(self, event):
         """
         Handle the 'disconnect' event.
@@ -620,6 +623,10 @@ class Manager:
         This method stops all running processes,
         terminates launchers, and restarts the script.
         """
+
+        if self.state == "idle":
+            return
+
         LogManager.logger.info(
             "-------------------Disconnecting--------------------------"
         )
@@ -649,6 +656,8 @@ class Manager:
             except Exception as e:
                 LogManager.logger.exception("Exception terminating scene launcher")
 
+        clean_enviroment(["pylsp", "ssh-agent"])
+
     async def process_message(self, message):
         if message.command == "gui":
             if self.tools_launcher is not None:
@@ -658,6 +667,7 @@ class Manager:
         LogManager.logger.info(f"Starting {message.command}")
         start = time.time()
         await self.trigger(message.command, data=message.data or None)
+        # Console does not work inside trigger
         end = time.time()
         LogManager.logger.info(f"Ending {message.command}. Time elapsed: {end-start}s")
 
@@ -760,6 +770,7 @@ class Manager:
         RAM must be run in main thread to be able to handle signaling other processes,
         for instance ROS launcher.
         """
+
         self.consumer = await ManagerConsumer(
             self.host, self.port, self.process_message
         )

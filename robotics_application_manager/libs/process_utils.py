@@ -10,6 +10,8 @@ import zipfile
 import base64
 import importlib
 import psutil
+import shutil
+import os
 
 from robotics_application_manager import LogManager
 
@@ -125,6 +127,18 @@ def wait_for_process_to_start(process_name, timeout=60):
         time.sleep(1)
     print(f"Timeout: {process_name} did not start within {timeout} seconds.")
     return False
+
+
+def clean_enviroment(unwanted_procs=[]):
+    for proc in psutil.process_iter(["pid", "name"]):
+        if proc.info["name"] in unwanted_procs:
+            try:
+                proc.terminate()
+                proc.wait()
+            except Exception as e:
+                print(e)
+    shutil.rmtree("/tmp", ignore_errors=True)
+    os.mkdir("/tmp")
 
 
 def check_gpu_acceleration():
