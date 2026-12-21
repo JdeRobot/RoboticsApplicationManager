@@ -129,11 +129,8 @@ def wait_for_process_to_start(process_name, timeout=60):
     return False
 
 
-def clean_enviroment():
-    unwanted_procs = ["pylsp"]
-
+def clean_enviroment(unwanted_procs=[]):
     for proc in psutil.process_iter(["pid", "name"]):
-        # print(proc)
         if proc.info["name"] in unwanted_procs:
             try:
                 proc.terminate()

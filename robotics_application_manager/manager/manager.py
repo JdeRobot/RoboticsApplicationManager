@@ -614,6 +614,8 @@ class Manager:
             await launcher.terminate()
         self.robot_launchers = []
 
+        clean_enviroment()
+
     async def on_disconnect(self, event):
         """
         Handle the 'disconnect' event.
@@ -654,7 +656,7 @@ class Manager:
             except Exception as e:
                 LogManager.logger.exception("Exception terminating scene launcher")
 
-        clean_enviroment()
+        clean_enviroment(["pylsp"])
 
     async def process_message(self, message):
         if message.command == "gui":
