@@ -39,6 +39,7 @@ class Server:
             start_serving=False,
             ping_interval=None,
             ping_timeout=None,
+            max_size=None
         )
         return self
 
