@@ -5,6 +5,7 @@ from robotics_application_manager.manager.vnc import Vnc_server
 from robotics_application_manager.libs import (
     wait_for_process_to_start,
     check_gpu_acceleration,
+    is_rosetta,
 )
 import subprocess
 import time
@@ -13,11 +14,29 @@ import stat
 from typing import List, Any
 from robotics_application_manager import LogManager
 
+import asyncio
+import json
+import signal
+
+_GZ_CONTROL_SCRIPT = """
+import json, sys
+from gz.transport import Node
 from gz.msgs.world_control_pb2 import WorldControl
 from gz.msgs.world_reset_pb2 import WorldReset
 from gz.msgs.entity_pb2 import Entity
 from gz.msgs.boolean_pb2 import Boolean
-from gz.transport import Node
+action = sys.argv[1]
+node = Node()
+if action == "pause":
+    node.request("/world/default/control", WorldControl(pause=True), WorldControl, Boolean, 10000)
+elif action == "unpause":
+    node.request("/world/default/control", WorldControl(pause=False), WorldControl, Boolean, 10000)
+elif action == "remove":
+    for entity in json.loads(sys.argv[2]):
+        node.request("/world/default/remove", Entity(name=entity, type=Entity.MODEL), Entity, Boolean, 5000)
+elif action == "reset":
+    node.request("/world/default/control", WorldControl(pause=True, reset=WorldReset(all=True)), WorldControl, Boolean, 10000)
+"""
 
 
 class LauncherGzsim(ILauncher):
@@ -30,6 +49,35 @@ class LauncherGzsim(ILauncher):
     threads: List[Any] = []
     acceptsMsgs: bool = False
     gz_vnc: Any = Vnc_server()
+
+    async def _unblock_gz_gui(self):
+        for _ in range(20):
+            await asyncio.sleep(1.5)
+            if not self.running:
+                return
+            win = subprocess.run(
+                f"DISPLAY={self.display} xwininfo -root -tree 2>/dev/null | grep -i 'Gazebo Sim'",
+                shell=True,
+                capture_output=True,
+                text=True,
+            )
+            if win.returncode == 0 and win.stdout.strip():
+                return
+            pids = subprocess.run(
+                "pgrep -x gz-sim-gui-clie 2>/dev/null",
+                shell=True,
+                capture_output=True,
+                text=True,
+            )
+            if pids.returncode == 0 and pids.stdout.strip():
+                for pid_str in pids.stdout.strip().splitlines():
+                    try:
+                        pid = int(pid_str)
+                        os.kill(pid, signal.SIGSTOP)
+                        await asyncio.sleep(0.25)
+                        os.kill(pid, signal.SIGCONT)
+                    except ProcessLookupError:
+                        pass
 
     async def run(self, config_file, callback):
         DRI_PATH = self.get_dri_path()
@@ -60,6 +108,8 @@ class LauncherGzsim(ILauncher):
         wait_for_process_to_start(process_name, timeout=60)
 
         self.running = True
+        if is_rosetta():
+            asyncio.create_task(self._unblock_gz_gui())
 
     def check_device(self, device_path):
         try:
@@ -84,54 +134,26 @@ class LauncherGzsim(ILauncher):
     def died(self):
         pass
 
+    def _run_gz_action(self, action, extra_args=None):
+        cmd = [sys.executable, "-c", _GZ_CONTROL_SCRIPT, action]
+        if extra_args:
+            cmd.extend(extra_args)
+        subprocess.run(cmd, timeout=20, check=False)
+
     def pause(self):
-        Node().request(
-            f"/world/default/control",
-            WorldControl(pause=True),
-            WorldControl,
-            Boolean,
-            10000,
-        )
+        self._run_gz_action("pause")
 
     def unpause(self):
-        Node().request(
-            f"/world/default/control",
-            WorldControl(pause=False),
-            WorldControl,
-            Boolean,
-            10000,
-        )
+        self._run_gz_action("unpause")
 
     def reset(self, robot_entities=[]):
-        node = Node()
-
-        node.request(
-            f"/world/default/control",
-            WorldControl(pause=True),
-            WorldControl,
-            Boolean,
-            10000,
-        )
-
+        self._run_gz_action("pause")
         LogManager.logger.info(f"GZ: Sim paused")
 
-        for robot_entity in robot_entities:
-            node.request(
-                f"/world/default/remove",
-                Entity(name=robot_entity, type=Entity.MODEL),
-                Entity,
-                Boolean,
-                5000,
-            )
+        self._run_gz_action("remove", [json.dumps(robot_entities)])
         LogManager.logger.info(f"GZ: Robots removed")
 
-        node.request(
-            f"/world/default/control",
-            WorldControl(pause=True, reset=WorldReset(all=True)),
-            WorldControl,
-            Boolean,
-            10000,
-        )
+        self._run_gz_action("reset")
         LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):
