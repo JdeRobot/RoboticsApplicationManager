@@ -17,6 +17,8 @@ from gz.msgs.world_control_pb2 import WorldControl
 from gz.msgs.world_reset_pb2 import WorldReset
 from gz.msgs.entity_pb2 import Entity
 from gz.msgs.boolean_pb2 import Boolean
+from gz.msgs.empty_pb2 import Empty
+from gz.msgs.serialized_map_pb2 import SerializedStepMap
 from gz.transport import Node
 
 
@@ -117,7 +119,7 @@ class LauncherGzsim(ILauncher):
 
         for robot_entity in robot_entities:
             node.request(
-                f"/world/default/remove",
+                f"/world/default/remove/blocking",
                 Entity(name=robot_entity, type=Entity.MODEL),
                 Entity,
                 Boolean,
@@ -132,6 +134,17 @@ class LauncherGzsim(ILauncher):
             Boolean,
             10000,
         )
+
+        # The reset is only queued, robots launched before it runs are deleted
+        # The state is answered once per step and the third one is after the reset
+        for _ in range(3):
+            node.request(
+                f"/world/default/state",
+                Empty(),
+                Empty,
+                SerializedStepMap,
+                5000,
+            )
         LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):
