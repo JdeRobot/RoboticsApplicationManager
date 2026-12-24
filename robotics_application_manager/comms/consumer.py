@@ -46,12 +46,12 @@ class ManagerConsumer:
         self.server_task = None
 
         self.ssl_context = None
-        if os.path.exists("/etc/certs/cert.pem"):
-            self.ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            self.ssl_context.load_cert_chain(
-                certfile="/etc/certs/cert.pem",
-                keyfile="/etc/certs/privkey.pem",
-            )
+        # if os.path.exists("/etc/certs/cert.pem"):
+        #     self.ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        #     self.ssl_context.load_cert_chain(
+        #         certfile="/etc/certs/cert.pem",
+        #         keyfile="/etc/certs/privkey.pem",
+        #     )
 
         # Configurar el logger de websocket_server para salida a consola
         self.ws_logger = logging.getLogger("commsmanager.websocket")
