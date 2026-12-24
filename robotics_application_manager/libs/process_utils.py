@@ -144,12 +144,15 @@ def clean_enviroment(unwanted_procs=[]):
 def check_gpu_acceleration():
     try:
         # Verifica si /dev/dri existe
-        if not os.path.exists("/dev/dri"):
-            LogManager.logger.error("/dev/dri does not exist. No direct GPU access.")
-            # WSL exposes the GPU as /dev/dxg instead of /dev/dri
+        # WSL exposes the GPU as /dev/dxg instead of /dev/dri
+        if not os.path.exists("/dev/dri") and not os.path.exists("/dev/dxg"):
+            if not os.path.exists("/dev/dri"):
+                LogManager.logger.error(
+                    "/dev/dri does not exist. No direct GPU access."
+                )
             if not os.path.exists("/dev/dxg"):
                 LogManager.logger.error("/dev/dxg does not exist. No WSL GPU access.")
-                return "OFF"
+            return "OFF"
 
         # # Obtiene la salida de glxinfo
         # result = subprocess.check_output(
