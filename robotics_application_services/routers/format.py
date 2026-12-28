@@ -66,7 +66,10 @@ async def clang(item: FileItem):
         # Format the code with Clang
         ret = subprocess.run(
             ["clang-format", "-style=file", "--assume-filename=code.cpp"],
-            input=code, capture_output=True, text=True, check=True,
+            input=code,
+            capture_output=True,
+            text=True,
+            check=True,
         )
         formatted_code = ret.stdout
         return {"content": formatted_code}
