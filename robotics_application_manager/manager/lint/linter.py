@@ -189,8 +189,10 @@ class Lint:
                     code_file.seek(0)
                     code_file.close()
 
+                    # pylint can't see the members of the compiled cv2 module
                     options = (
-                        f"{code_file.name} --enable=similarities --disable=C0114,C0116"
+                        f"{code_file.name} --enable=similarities --disable=C0114,C0116 "
+                        "--generated-members=cv2.*"
                     )
 
                     # Run pylint using subprocess
