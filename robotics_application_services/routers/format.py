@@ -4,6 +4,7 @@ import json
 import os
 from pydantic import BaseModel
 import black
+import subprocess
 
 router = APIRouter(
     prefix="/format",
@@ -61,11 +62,12 @@ async def clang(item: FileItem):
     if not code:
         raise HTTPException(status_code=404, detail="User code not found")
 
-    command = f"echo '{code}' | clang-format -style=file"
-
     try:
         # Format the code with Clang
-        ret = subprocess.run(command, capture_output=True, text=True, shell=True)
+        ret = subprocess.run(
+            ["clang-format", "-style=file", "--assume-filename=code.cpp"],
+            input=code, capture_output=True, text=True, check=True,
+        )
         formatted_code = ret.stdout
         return {"content": formatted_code}
     except Exception as e:
