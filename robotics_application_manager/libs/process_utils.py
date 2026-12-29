@@ -10,6 +10,8 @@ import zipfile
 import base64
 import importlib
 import psutil
+import shutil
+import os
 
 from robotics_application_manager import LogManager
 
@@ -127,11 +129,29 @@ def wait_for_process_to_start(process_name, timeout=60):
     return False
 
 
+def clean_enviroment(unwanted_procs=[]):
+    for proc in psutil.process_iter(["pid", "name"]):
+        if proc.info["name"] in unwanted_procs:
+            try:
+                proc.terminate()
+                proc.wait()
+            except Exception as e:
+                print(e)
+    shutil.rmtree("/tmp", ignore_errors=True)
+    os.mkdir("/tmp")
+
+
 def check_gpu_acceleration():
     try:
         # Verifica si /dev/dri existe
-        if not os.path.exists("/dev/dri"):
-            LogManager.logger.error("/dev/dri does not exist. No direct GPU access.")
+        # WSL exposes the GPU as /dev/dxg instead of /dev/dri
+        if not os.path.exists("/dev/dri") and not os.path.exists("/dev/dxg"):
+            if not os.path.exists("/dev/dri"):
+                LogManager.logger.error(
+                    "/dev/dri does not exist. No direct GPU access."
+                )
+            if not os.path.exists("/dev/dxg"):
+                LogManager.logger.error("/dev/dxg does not exist. No WSL GPU access.")
             return "OFF"
 
         # # Obtiene la salida de glxinfo

@@ -25,17 +25,48 @@ from gz.msgs.world_control_pb2 import WorldControl
 from gz.msgs.world_reset_pb2 import WorldReset
 from gz.msgs.entity_pb2 import Entity
 from gz.msgs.boolean_pb2 import Boolean
+from gz.msgs.empty_pb2 import Empty
+from gz.msgs.serialized_map_pb2 import SerializedStepMap
 action = sys.argv[1]
 node = Node()
 if action == "pause":
     node.request("/world/default/control", WorldControl(pause=True), WorldControl, Boolean, 10000)
 elif action == "unpause":
     node.request("/world/default/control", WorldControl(pause=False), WorldControl, Boolean, 10000)
-elif action == "remove":
-    for entity in json.loads(sys.argv[2]):
-        node.request("/world/default/remove", Entity(name=entity, type=Entity.MODEL), Entity, Boolean, 5000)
 elif action == "reset":
-    node.request("/world/default/control", WorldControl(pause=True, reset=WorldReset(all=True)), WorldControl, Boolean, 10000)
+    for entity in json.loads(sys.argv[2]):
+        node.request("/world/default/remove/blocking", Entity(name=entity, type=Entity.MODEL), Entity, Boolean, 5000)
+    
+    node.request("/world/default/control", WorldControl(pause=True), WorldControl, Boolean, 10000)
+
+    node.request(
+        f"/world/default/control",
+        WorldControl(pause=True, reset=WorldReset(all=True)),
+        WorldControl,
+        Boolean,
+        10000,
+    )
+
+    # The reset is only queued, robots launched before it runs are deleted
+    # The state is answered once per step and the third one is after the reset
+    for _ in range(3):
+        node.request(
+            f"/world/default/state",
+            Empty(),
+            Empty,
+            SerializedStepMap,
+            5000,
+        )
+
+    # Clear the contacts of the deleted entities, if a robot with contact
+    # sensors is spawned before the next step Gazebo crashes reading them
+    node.request(
+        f"/world/default/control",
+        WorldControl(pause=True, multi_step=2),
+        WorldControl,
+        Boolean,
+        10000,
+  )
 """
 
 
@@ -147,13 +178,7 @@ class LauncherGzsim(ILauncher):
         self._run_gz_action("unpause")
 
     def reset(self, robot_entities=[]):
-        self._run_gz_action("pause")
-        LogManager.logger.info(f"GZ: Sim paused")
-
-        self._run_gz_action("remove", [json.dumps(robot_entities)])
-        LogManager.logger.info(f"GZ: Robots removed")
-
-        self._run_gz_action("reset")
+        self._run_gz_action("reset", [json.dumps(robot_entities)])
         LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):

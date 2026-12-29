@@ -21,7 +21,6 @@ class Server:
         self.port = port
         self.update_callback = callback
         self.client = None
-        self.client_lock = threading.Lock()  # Used to avoid concurrency problems
         self._stop = threading.Event()
         LogManager.logger.info("Server Launched")
 
@@ -39,18 +38,19 @@ class Server:
             start_serving=False,
             ping_interval=None,
             ping_timeout=None,
+            max_size=None,
+            write_limit=32 * 1024 * 1024,
         )
         return self
 
     async def manage_conection(self, websocket):
-        with self.client_lock:
-            if self.client is not None:
-                await websocket.close()
-                return
+        # Everything runs in the same event loop, so there is no need for locks
+        if self.client is not None:
+            await websocket.close()
+            return
 
         try:
-            with self.client_lock:
-                self.client = websocket  # Register client
+            self.client = websocket  # Register client
             LogManager.logger.info(f"Client connected: {self.client}")
 
             await self.process_msg(websocket)
@@ -58,8 +58,7 @@ class Server:
             LogManager.logger.info(f"Client disconnected: {str(e)}")
         finally:
             LogManager.logger.info("Connection with client closed")
-            with self.client_lock:
-                self.client = None
+            self.client = None
 
     async def process_msg(self, websocket):
         async for raw_msg in websocket:
@@ -72,9 +71,17 @@ class Server:
                 LogManager.logger.error(e, exc_info=True)
 
     async def send(self, data):
-        with self.client_lock:
-            if self.client is not None:
-                await self.client.send(data)
+        client = self.client
+        if client is None:
+            return
+
+        # A paused application does not read its messages. Waiting for it would also stop
+        # the messages from the browser, even the one to resume, so drop the images.
+        pending = client.transport.get_write_buffer_size()
+        if pending > 1024 * 1024 and len(data) > 1024:
+            return
+
+        await client.send(data)
 
     async def start(self):
         """Start the WebSocket server in a separate thread."""

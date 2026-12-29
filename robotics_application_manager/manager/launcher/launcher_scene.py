@@ -25,7 +25,7 @@ worlds = {
             {
                 "width": 1024,
                 "height": 768,
-                "display": ":2",
+                "display": ":0",
                 "external_port": 6080,
                 "internal_port": 5900,
                 "type": "o3de",

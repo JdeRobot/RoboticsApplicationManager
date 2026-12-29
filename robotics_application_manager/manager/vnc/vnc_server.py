@@ -18,11 +18,13 @@ class Vnc_server:
 
     threads: List[Any] = []
     running: bool = False
+    display: string = ":0"
 
     def start(self, display, internal_port, external_port, vnc_cmd):
         turbovnc_thread = DockerThread(vnc_cmd)
         turbovnc_thread.start()
         self.threads.append(turbovnc_thread)
+        self.display = display
         wait_for_xserver(display)
 
         certs = ""
@@ -123,4 +125,12 @@ class Vnc_server:
             thread.terminate()
             thread.join()
             self.threads.remove(thread)
+
+        print(
+            os.path.exists(f"/tmp/.X{self.display[1]}-lock"),
+            f"/tmp/.X{self.display[1]}-lock",
+        )
+        if os.path.exists(f"/tmp/.X{self.display[1]}-lock"):
+            os.remove(f"/tmp/.X{self.display[1]}-lock")
+
         self.running = False
