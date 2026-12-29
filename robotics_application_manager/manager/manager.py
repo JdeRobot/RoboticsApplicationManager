@@ -512,14 +512,13 @@ class Manager:
             returncode = compile_process.wait()
             if returncode != 0:
                 LogManager.logger.info("Failed to compile")
-                # raise Exception("Failed to compile")
-                return
+                raise Exception("Failed to compile")
 
         for entrypoint in entrypoints:
             if not os.path.isfile(entrypoint):
-                LogManager.logger.info("User code not found")
-                # raise Exception("User code not found")
-                return
+                raise Exception("User code not found")
+                # LogManager.logger.info("User code not found")
+                # return
 
             command = ["python3", entrypoint]
             executable = None

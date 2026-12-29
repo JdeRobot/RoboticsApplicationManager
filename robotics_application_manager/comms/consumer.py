@@ -117,11 +117,13 @@ class ManagerConsumer:
 
     async def process_msg(self, websocket):
         async for raw_msg in websocket:
+            msg_id = str(uuid4())
             try:
                 json_msg = json.loads(raw_msg)
+                msg_id = json_msg.get("id", msg_id)  # Set the id to the client msg
                 await self.process_callback(ManagerConsumerMessage(**json_msg))
             except Exception as e:
-                ex = ManagerConsumerMessageException(id=str(uuid4()), message=str(e))
+                ex = ManagerConsumerMessageException(id=msg_id, message=str(e))
                 await self.send_message(ex)
                 self.ws_logger.error(e, exc_info=True)
 
