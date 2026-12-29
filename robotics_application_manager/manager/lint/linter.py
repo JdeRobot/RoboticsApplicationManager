@@ -174,7 +174,12 @@ class Lint:
         output = []
 
         linter_env = os.environ.copy()
-        linter_env["PYTHONPATH"] = f"{linter_env['PYTHONPATH']}:/workspace/code"
+        existing_pythonpath = linter_env.get("PYTHONPATH")
+        linter_env["PYTHONPATH"] = (
+            f"{existing_pythonpath}:/workspace/code"
+            if existing_pythonpath
+            else "/workspace/code"
+        )
 
         try:
 
@@ -185,30 +190,30 @@ class Lint:
 
                     # Create temp file
                     code_file = tempfile.NamedTemporaryFile(delete=False)
-                    code_file.write(python_code.encode())
-                    code_file.seek(0)
-                    code_file.close()
+                    try:
+                        code_file.write(python_code.encode())
+                        code_file.seek(0)
+                        code_file.close()
 
-                    # pylint can't see the members of the compiled cv2 module
-                    options = (
-                        f"{code_file.name} --enable=similarities --disable=C0114,C0116 "
-                        "--generated-members=cv2.*"
-                    )
+                        # pylint can't see the members of the compiled cv2 module
+                        options = (
+                            f"{code_file.name} --enable=similarities --disable=C0114,C0116 "
+                            "--generated-members=cv2.*"
+                        )
 
-                    # Run pylint using subprocess
-                    result = subprocess.run(
-                        ["pylint"] + options.split(),
-                        capture_output=True,
-                        text=True,
-                        env=linter_env,
-                    )
+                        # Run pylint using subprocess
+                        result = subprocess.run(
+                            ["pylint"] + options.split(),
+                            capture_output=True,
+                            text=True,
+                            env=linter_env,
+                        )
+                    finally:
+                        if os.path.exists(code_file.name):
+                            os.remove(code_file.name)
 
                     # Process pylint exit
                     stdout = result.stdout
-
-                    # Clean temp files
-                    if os.path.exists(code_file.name):
-                        os.remove(code_file.name)
 
                     raw_output = stdout + "\n"
                     cleaned_result = self.clean_pylint_output(raw_output)
