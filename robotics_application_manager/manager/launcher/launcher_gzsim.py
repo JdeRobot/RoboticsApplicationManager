@@ -145,6 +145,16 @@ class LauncherGzsim(ILauncher):
                 SerializedStepMap,
                 5000,
             )
+
+        # Clear the contacts of the deleted entities, if a robot with contact
+        # sensors is spawned before the next step Gazebo crashes reading them
+        node.request(
+            f"/world/default/control",
+            WorldControl(pause=True, multi_step=2),
+            WorldControl,
+            Boolean,
+            10000,
+        )
         LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):
