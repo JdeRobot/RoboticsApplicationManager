@@ -18,6 +18,16 @@ import asyncio
 import json
 import signal
 
+# In Rosetta these are only used from a separate process
+if not is_rosetta():
+    from gz.msgs.world_control_pb2 import WorldControl
+    from gz.msgs.world_reset_pb2 import WorldReset
+    from gz.msgs.entity_pb2 import Entity
+    from gz.msgs.boolean_pb2 import Boolean
+    from gz.msgs.empty_pb2 import Empty
+    from gz.msgs.serialized_map_pb2 import SerializedStepMap
+    from gz.transport import Node
+
 _GZ_CONTROL_SCRIPT = """
 import json, sys
 from gz.transport import Node
@@ -70,6 +80,43 @@ elif action == "reset":
 """
 
 
+def run_gz_action_rosetta(action, extra_args=None):
+    cmd = [sys.executable, "-c", _GZ_CONTROL_SCRIPT, action]
+    if extra_args:
+        cmd.extend(extra_args)
+    subprocess.run(cmd, timeout=20, check=False)
+
+
+async def unblock_gz_gui_rosetta(launcher):
+    for _ in range(20):
+        await asyncio.sleep(1.5)
+        if not launcher.running:
+            return
+        win = subprocess.run(
+            f"DISPLAY={launcher.display} xwininfo -root -tree 2>/dev/null | grep -i 'Gazebo Sim'",
+            shell=True,
+            capture_output=True,
+            text=True,
+        )
+        if win.returncode == 0 and win.stdout.strip():
+            return
+        pids = subprocess.run(
+            "pgrep -x gz-sim-gui-clie 2>/dev/null",
+            shell=True,
+            capture_output=True,
+            text=True,
+        )
+        if pids.returncode == 0 and pids.stdout.strip():
+            for pid_str in pids.stdout.strip().splitlines():
+                try:
+                    pid = int(pid_str)
+                    os.kill(pid, signal.SIGSTOP)
+                    await asyncio.sleep(0.25)
+                    os.kill(pid, signal.SIGCONT)
+                except ProcessLookupError:
+                    pass
+
+
 class LauncherGzsim(ILauncher):
     display: str
     internal_port: int
@@ -80,35 +127,6 @@ class LauncherGzsim(ILauncher):
     threads: List[Any] = []
     acceptsMsgs: bool = False
     gz_vnc: Any = Vnc_server()
-
-    async def _unblock_gz_gui(self):
-        for _ in range(20):
-            await asyncio.sleep(1.5)
-            if not self.running:
-                return
-            win = subprocess.run(
-                f"DISPLAY={self.display} xwininfo -root -tree 2>/dev/null | grep -i 'Gazebo Sim'",
-                shell=True,
-                capture_output=True,
-                text=True,
-            )
-            if win.returncode == 0 and win.stdout.strip():
-                return
-            pids = subprocess.run(
-                "pgrep -x gz-sim-gui-clie 2>/dev/null",
-                shell=True,
-                capture_output=True,
-                text=True,
-            )
-            if pids.returncode == 0 and pids.stdout.strip():
-                for pid_str in pids.stdout.strip().splitlines():
-                    try:
-                        pid = int(pid_str)
-                        os.kill(pid, signal.SIGSTOP)
-                        await asyncio.sleep(0.25)
-                        os.kill(pid, signal.SIGCONT)
-                    except ProcessLookupError:
-                        pass
 
     async def run(self, config_file, callback):
         DRI_PATH = self.get_dri_path()
@@ -140,7 +158,7 @@ class LauncherGzsim(ILauncher):
 
         self.running = True
         if is_rosetta():
-            asyncio.create_task(self._unblock_gz_gui())
+            asyncio.create_task(unblock_gz_gui_rosetta(self))
 
     def check_device(self, device_path):
         try:
@@ -165,20 +183,88 @@ class LauncherGzsim(ILauncher):
     def died(self):
         pass
 
-    def _run_gz_action(self, action, extra_args=None):
-        cmd = [sys.executable, "-c", _GZ_CONTROL_SCRIPT, action]
-        if extra_args:
-            cmd.extend(extra_args)
-        subprocess.run(cmd, timeout=20, check=False)
-
     def pause(self):
-        self._run_gz_action("pause")
+        if is_rosetta():
+            run_gz_action_rosetta("pause")
+            return
+
+        Node().request(
+            f"/world/default/control",
+            WorldControl(pause=True),
+            WorldControl,
+            Boolean,
+            10000,
+        )
 
     def unpause(self):
-        self._run_gz_action("unpause")
+        if is_rosetta():
+            run_gz_action_rosetta("unpause")
+            return
+
+        Node().request(
+            f"/world/default/control",
+            WorldControl(pause=False),
+            WorldControl,
+            Boolean,
+            10000,
+        )
 
     def reset(self, robot_entities=[]):
-        self._run_gz_action("reset", [json.dumps(robot_entities)])
+        if is_rosetta():
+            run_gz_action_rosetta("reset", [json.dumps(robot_entities)])
+            LogManager.logger.info(f"GZ: Sim reset")
+            return
+
+        node = Node()
+
+        node.request(
+            f"/world/default/control",
+            WorldControl(pause=True),
+            WorldControl,
+            Boolean,
+            10000,
+        )
+
+        LogManager.logger.info(f"GZ: Sim paused")
+
+        for robot_entity in robot_entities:
+            node.request(
+                f"/world/default/remove/blocking",
+                Entity(name=robot_entity, type=Entity.MODEL),
+                Entity,
+                Boolean,
+                5000,
+            )
+        LogManager.logger.info(f"GZ: Robots removed")
+
+        node.request(
+            f"/world/default/control",
+            WorldControl(pause=True, reset=WorldReset(all=True)),
+            WorldControl,
+            Boolean,
+            10000,
+        )
+
+        # The reset is only queued, robots launched before it runs are deleted
+        # The state is answered once per step and the third one is after the reset
+        for _ in range(3):
+            node.request(
+                f"/world/default/state",
+                Empty(),
+                Empty,
+                SerializedStepMap,
+                5000,
+            )
+
+        # Clear the contacts of the deleted entities, if a robot with contact
+        # sensors is spawned before the next step Gazebo crashes reading them
+        node.request(
+            f"/world/default/control",
+            WorldControl(pause=True, multi_step=2),
+            WorldControl,
+            Boolean,
+            10000,
+        )
         LogManager.logger.info(f"GZ: Sim reset")
 
     def get_dri_path(self):
