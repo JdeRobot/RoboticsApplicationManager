@@ -414,26 +414,44 @@ class Manager:
         await self.tools_launcher.run(self.consumer)
         LogManager.logger.info("Tools transition finished")
 
-    def write_to_tool_terminal(self, msg):
-        """Search console in docker different of /dev/pts/0 ."""
-        pts_consoles = [
-            f"/dev/pts/{dev}" for dev in os.listdir("/dev/pts/") if dev.isdigit()
-        ]
-        consoles = []
-        for console in pts_consoles:
-            if console != "/dev/pts/0":
-                try:
-                    # Search if it's a console
-                    with open(console, "w") as f:
-                        f.write("")
-                    consoles.append(console)
-                except Exception:
-                    # Continue searching
-                    continue
+    def get_console_pty(self):
+        """
+        Get the pty of the newest console opened by the user.
 
-        for i in consoles:
-            with open(i, "w") as console:
+        If there is no console open, it returns os.devnull to discard the output.
+
+        The console tool opens its shell through sshd, so only those shells are
+        used. The number of the terminal can not identify them: /dev/pts/0 may be
+        the terminal of the container or a console, and the numbers are reused.
+        """
+        shells = []
+        for proc in psutil.process_iter():
+            try:
+                parent = proc.parent()
+                # The parent is sshd or sshd-session, depending on the version
+                if parent is None or not parent.name().startswith("sshd"):
+                    continue
+                # Not proc.terminal(): psutil caches the terminals in the first
+                # call, so it does not find the consoles opened later
+                terminal = os.readlink(f"/proc/{proc.pid}/fd/0")
+                if terminal.startswith("/dev/pts/"):
+                    shells.append((proc.create_time(), terminal))
+            except (psutil.Error, OSError):
+                # Closed while searching
+                continue
+
+        if not shells:
+            LogManager.logger.warning("No console found, discarding the output")
+            return os.devnull
+        return max(shells)[1]
+
+    def write_to_tool_terminal(self, msg):
+        """Write a message in the console opened by the user."""
+        try:
+            with open(self.get_console_pty(), "w") as console:
                 console.write(msg)
+        except OSError:
+            LogManager.logger.warning("The console was closed, discarding the message")
 
     async def on_run_application(self, event):
         """
@@ -475,8 +493,7 @@ class Manager:
         zip_ref.extractall("/workspace/code")
         zip_ref.close()
 
-        fds = os.listdir("/dev/pts/")
-        console_fd = str(max(map(int, fds[:-1])))
+        console = self.get_console_pty()
 
         # Pass the linter
         errors = self.linter.evaluate_source_code(to_lint)
@@ -500,9 +517,9 @@ class Manager:
         if needs_compile:
             compile_process = subprocess.Popen(
                 ["colcon build --event-handlers desktop_notification-"],
-                stdin=open("/dev/pts/" + console_fd, "r"),
-                stdout=open("/dev/pts/" + console_fd, "w"),
-                stderr=open("/dev/pts/" + console_fd, "w"),
+                stdin=open(console, "r"),
+                stdout=open(console, "w"),
+                stderr=open(console, "w"),
                 bufsize=1024,
                 cwd="/workspace/code",
                 shell=True,
@@ -539,9 +556,9 @@ class Manager:
 
             proc = subprocess.Popen(
                 command,
-                stdin=open("/dev/pts/" + console_fd, "r"),
-                stdout=open("/dev/pts/" + console_fd, "w"),
-                stderr=open("/dev/pts/" + console_fd, "w"),
+                stdin=open(console, "r"),
+                stdout=open(console, "w"),
+                stderr=open(console, "w"),
                 bufsize=1024,
                 universal_newlines=True,
                 shell=shell,
