@@ -108,7 +108,7 @@ class Vnc_server:
                     sock.settimeout(1)
                     sock.connect((host, port))
                 break
-            except (ConnectionRefusedError, TimeoutError):
+            except ConnectionRefusedError, TimeoutError:
                 time.sleep(1)
 
     def is_running(self):
