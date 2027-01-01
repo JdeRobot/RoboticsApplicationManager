@@ -81,8 +81,8 @@ class Console:
             params = urllib.parse.parse_qs(
                 urllib.parse.urlsplit(websocket.request.path).query
             )
-            init_cols = int(params.get("cols")[0] or "80")
-            init_rows = int(params.get("rows")[0] or "24")
+            init_cols = int((params.get("cols") or ["80"])[0] or "80")
+            init_rows = int((params.get("rows") or ["24"])[0] or "24")
             user = "root"
             await self.ssh_shell(
                 websocket, user, self.internal_port, "jderobot", init_cols, init_rows
